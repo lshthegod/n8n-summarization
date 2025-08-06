@@ -1,0 +1,266 @@
+{
+  "name": "summarization",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        464,
+        0
+      ],
+      "id": "de5920db-40a4-4650-a96f-d871a8852de3",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "options": {
+          "summarizationMethodAndPrompts": {
+            "values": {
+              "combineMapPrompt": "={{ $json[\"어떤 주제에 대한 피드백인가요?\"] }}\n{{ $json[\"전체적인 만족도는 어느 정도 인가요?\"] }}\n{{ $json[\"어떤 점이 좋았나요?\"] }}\n\"{text}\"\n{{ $json[\"개선되었으면 하는 점이 있나요?\"] }}\n{{ $json[\"자유롭게 추가로 하고 싶은 말이 있다면?\"] }}",
+              "prompt": "=다음은 사용자 설문 응답입니다.\n주요 의견을 한국어로 간결하게 요약해 주세요.\n단순한 나열보다는 의미 있는 피드백 내용을 중심으로 한 문단으로 정리해 주세요.\n:\n\n\"{text}\"\n\n📝 요약 (한국어): "
+            }
+          },
+          "batching": {
+            "batchSize": 10,
+            "delayBetweenBatches": 1000
+          }
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainSummarization",
+      "typeVersion": 2.1,
+      "position": [
+        128,
+        80
+      ],
+      "id": "5108cb8f-fdb6-4bc7-9a95-a39f76c1d9aa",
+      "name": "요약 Chain"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "hour": 23,
+              "minute": 59
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "1JoGO__QSci4GkwKIY91nI2HnZ5mZaLe4x2kdxAEENJQ",
+          "mode": "list",
+          "cachedResultName": "익명 피드백 설문지 (응답)",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1JoGO__QSci4GkwKIY91nI2HnZ5mZaLe4x2kdxAEENJQ/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1289674032,
+          "mode": "list",
+          "cachedResultName": "설문지 응답 시트1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1JoGO__QSci4GkwKIY91nI2HnZ5mZaLe4x2kdxAEENJQ/edit#gid=1289674032"
+        },
+        "event": "rowAdded",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        -96,
+        -16
+      ],
+      "id": "28bb297b-38de-41db-8fac-c67b23373050",
+      "name": "구글 시트 트리거",
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "XVkkxJL3VZlfva02",
+          "name": "Google Sheets Trigger account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        128,
+        240
+      ],
+      "id": "da3df0d5-8129-43ac-ab65-abd6379164b3",
+      "name": "chatGPT 4o-mini",
+      "credentials": {
+        "openAiApi": {
+          "id": "Ve9JdnP9yaUMBvDJ",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputs = $input.all();\nconst half = inputs.length / 2;\n\n// 1. 현재 시간 → YYYYMMDDHHmmss 형식으로 변환\nconst now = new Date();\nconst ymdhms = now.getFullYear().toString()\n  + String(now.getMonth() + 1).padStart(2, '0')\n  + String(now.getDate()).padStart(2, '0')\n  + String(now.getHours()).padStart(2, '0')\n  + String(now.getMinutes()).padStart(2, '0')\n  + String(now.getSeconds()).padStart(2, '0');\n\n// 2. 이전 항목 수 기반 고유 ID\nconst existingCount = $items().length % 100;\n\n// 3. 결과 배열 생성\nconst results = [];\n\nfor (let i = 0; i < half; i++) {\n  const feedback = inputs[i].json;\n  const summary = inputs[i + half].json.output.text;\n\n  const id = String(existingCount + i + 1).padStart(3, '0');\n  const title = `${ymdhms}_${id}`;\n\n  results.push({\n    json: {\n      title,\n      timestamp: feedback[\"타임스탬프\"],\n      about: feedback[\"어떤 주제에 대한 피드백인가요?\"] || \"\",\n      satisfaction: feedback[\"전체적인 만족도는 어느 정도 인가요?\"] || \"\",\n      good_point: feedback[\"어떤 점이 좋았나요?\"] || \"\",\n      bad_point: feedback[\"개선되었으면 하는 점이 있나요?\"] || \"\",\n      free_comment: feedback[\"자유롭게 추가로 하고 싶은 말이 있다면?\"] || \"\",\n      summary\n    }\n  });\n}\n\nreturn results;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "id": "106f3845-3e49-4491-bfc8-491f85035641",
+      "name": "전처리"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "databaseId": {
+          "__rl": true,
+          "value": "2467383d-246a-80df-8127-f236e85a2588",
+          "mode": "list",
+          "cachedResultName": "결과 요약 폼",
+          "cachedResultUrl": "https://www.notion.so/2467383d246a80df8127f236e85a2588"
+        },
+        "title": "={{ $json.title }}",
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "만족 정도|rich_text",
+              "textContent": "={{ $json.satisfaction }}"
+            },
+            {
+              "key": "주제|rich_text",
+              "textContent": "={{ $json.about }}"
+            }
+          ]
+        },
+        "blockUi": {
+          "blockValues": [
+            {
+              "type": "heading_2",
+              "textContent": "좋은 점"
+            },
+            {
+              "textContent": "={{ $json.good_point }}"
+            },
+            {
+              "type": "heading_2",
+              "textContent": "개선해야 할 점"
+            },
+            {
+              "textContent": "={{ $json.bad_point }}"
+            },
+            {
+              "type": "heading_2",
+              "textContent": "=자유 내용"
+            },
+            {
+              "textContent": "={{ $json.free_comment }}"
+            },
+            {
+              "type": "heading_2",
+              "textContent": "요약"
+            },
+            {
+              "textContent": "={{ $json.summary }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        944,
+        0
+      ],
+      "id": "517f2e4d-872f-48c6-8398-a29998bf75e2",
+      "name": "데이터베이스 페이지 생성",
+      "credentials": {
+        "notionApi": {
+          "id": "WPT8KWeeeI4uxcAR",
+          "name": "Notion account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "전처리",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "요약 Chain": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "구글 시트 트리거": {
+      "main": [
+        [
+          {
+            "node": "요약 Chain",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "chatGPT 4o-mini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "요약 Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "전처리": {
+      "main": [
+        [
+          {
+            "node": "데이터베이스 페이지 생성",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "39247142-d5c5-4ff0-b221-e204bdef1aaf",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4979c98c6a98884db8a10f8bf6a51abcf027ab627fa50c69976b58433bbb1e0e"
+  },
+  "id": "v4Rc8APu9r8WJPC7",
+  "tags": []
+}
